@@ -1,0 +1,54 @@
+# SODA lock file: every package with one exact version. install.ps1 / install.sh use this.
+#
+# Do not edit by hand. The human-edited list is requirements.txt; this file pins it and
+# everything it pulls in, plus the notebook's three packages at the end. To refresh it:
+#   1. make a new, empty venv with Python 3.12 or 3.13
+#   2. pip install -r requirements.txt
+#   3. pip freeze, and copy the versions here (keep the platform markers below)
+#   4. run tests/smoke_test.py with that venv, and let the CI run it on Linux
+#
+# Generated 2026-11-16 from pip freeze of a clean Python 3.13.9 venv on Windows 11 x64.
+# Tested end to end (tests/smoke_test.py) on Windows x64 with Python 3.13 only.
+# Cross-platform: checked with a resolver (uv pip compile --only-binary :all:) that every
+# version below has a ready-made wheel for Python 3.12 and 3.13 on Windows x64, Linux x86_64
+# (glibc 2.28 or newer: Ubuntu 20.04, RHEL 8 and later) and macOS 12 or newer on Apple
+# Silicon (arm64), and that nothing outside this list gets pulled in. The CI installs it on
+# Linux, Python 3.12, and runs the smoke test. Not run on a Mac by us.
+# Not covered: Python 3.11 or older (imagecodecs, numpy, scipy here need 3.12+), Python 3.14
+# (no numcodecs 0.15 wheels), Intel Macs (no llvmlite wheels), Linux on ARM
+# (no numcodecs wheels). Use the manual install in the README there.
+#
+# Platform-only packages: colorama is Windows-only (tqdm).
+asciitree==1.0.0
+cloudpickle==3.1.2
+colorama==0.4.6 ; sys_platform == "win32"
+Deprecated==3.0.1
+fasteners==0.20
+h5py==3.16.0
+igraph==1.0.0
+imagecodecs==2026.11.11
+joblib==1.6.0
+leidenalg==0.12.0
+llvmlite==0.50.0
+narwhals==2.28.0
+numba==0.68.1
+numcodecs==0.15.2
+numpy==2.5.5
+pillow==13.0.0
+pyarrow==26.0.1
+pynndescent==0.7.0
+scikit-learn==1.9.1
+scipy==1.18.1
+texttable==1.7.3
+threadpoolctl==3.8.0
+tifffile==2024.12.12
+tqdm==4.70.1
+typing_extensions==4.16.0
+umap-learn==0.6.0
+wrapt==2.5.2
+zarr==2.18.7
+# The notebook (notebooks/SODA_pipeline.ipynb): the Jupyter kernel package, ipywidgets for the progress
+# bars, and JupyterLab. Only these three are pinned; pip picks what they pull in.
+ipykernel==7.4.0
+ipywidgets==8.1.9
+jupyter==1.1.1

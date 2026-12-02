@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Scripts only from this site; 'wasm-unsafe-eval' lets the HDF5 / JPEG 2000 readers (WebAssembly) start.
+     Nothing is fetched from anywhere else: the files are read from this computer. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Browser Tiler - get your data ready for SODA</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1 id="title">Browser Tiler</h1>
+    <p class="lead" id="lead">Get your spatial data ready for SODA in this browser tab: <strong>your files never leave this computer.</strong></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <p id="unsupported" class="banner bad" role="alert" hidden>
+    This browser is too old for this page. Please use the latest Google Chrome or Microsoft Edge.
+  </p>
+  <noscript><p class="banner bad">This page needs JavaScript. Please use the latest Google Chrome or Microsoft Edge.</p></noscript>
+  <script nomodule>document.getElementById('unsupported').hidden = false;</script>
+  <p id="browser-note" class="banner warn" hidden></p>
+
+  <div id="app">
+    <!-- 1. choose -->
+    <section id="choose" class="card" aria-labelledby="h-choose">
+      <h2 id="h-choose"><span class="num">1</span> Choose your data</h2>
+      <div id="drop" class="drop" tabindex="0" role="button" aria-describedby="drop-help">
+        <p class="drop-big">Drop your data folder or files here</p>
+        <p id="drop-help" class="muted">For example the folder your instrument or Space Ranger made, an image file, an .h5ad file, or a .zip of any of these.</p>
+        <div class="row center">
+          <button type="button" id="pick-file" class="btn">Choose files...</button>
+          <button type="button" id="pick-folder" class="btn">Choose a folder...</button>
+        </div>
+      </div>
+      <input type="file" id="in-file" multiple hidden>
+      <input type="file" id="in-folder" webkitdirectory multiple hidden>
+      <input type="file" id="in-more" multiple hidden>
+      <p id="inspect-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- 2. found -->
+    <section id="found" class="card" aria-labelledby="h-found" hidden>
+      <h2 id="h-found"><span class="num">2</span> What we found</h2>
+      <div id="verdict" class="say" role="status" aria-live="polite"></div>
+      <div id="cands"></div>
+      <div id="cand-detail"></div>
+      <p id="size-line" class="muted" hidden></p>
+      <ul id="warnings" class="warn-list"></ul>
+      <div class="row" id="more-row">
+        <button type="button" id="add-more" class="btn">Add more files...</button>
+      </div>
+    </section>
+
+    <!-- 3. name and start -->
+    <section id="save" class="card" aria-labelledby="h-save" hidden>
+      <h2 id="h-save"><span class="num">3</span> Name it and start</h2>
+      <div id="opt-basic" class="grid"></div>
+      <details id="opt-more-wrap" class="more" hidden>
+        <summary>More options</summary>
+        <div id="opt-more" class="grid"></div>
+      </details>
+      <p id="opt-error" class="banner bad" role="alert" hidden></p>
+      <p id="estimate" class="estimate"></p>
+      <div class="row">
+        <button type="button" id="start" class="btn primary">Start</button>
+        <span id="start-note" class="muted"></span>
+      </div>
+      <p id="save-how" class="muted small"></p>
+    </section>
+
+    <!-- progress -->
+    <section id="run" class="card" aria-labelledby="h-run" hidden>
+      <h2 id="h-run" tabindex="-1">Working...</h2>
+      <p id="run-note" class="status" role="status" aria-live="polite"></p>
+      <ol id="steps" class="steps"></ol>
+      <p id="stats-line" class="muted"></p>
+      <p class="muted small" id="keep-open">Keep this tab open. It is fine to use other programs meanwhile.</p>
+      <div class="row"><button type="button" id="cancel" class="btn">Cancel</button></div>
+    </section>
+
+    <!-- error -->
+    <section id="error" class="card errorcard" role="alert" hidden>
+      <h2 id="error-title">Something went wrong</h2>
+      <p id="error-msg"></p>
+      <p id="error-help" class="muted"></p>
+      <details id="error-more" class="more" hidden><summary>Details for the developers</summary><pre id="error-stack"></pre></details>
+      <div class="row"><button type="button" id="error-back" class="btn">Back</button></div>
+    </section>
+
+    <!-- done -->
+    <section id="done" class="card okcard" aria-labelledby="h-done" hidden>
+      <h2 id="h-done" tabindex="-1">All done</h2>
+      <p id="done-summary"></p>
+      <p id="done-warn" class="banner warn" hidden></p>
+      <div id="done-zip" hidden>
+        <a id="zip-link" class="btn primary" href="#" download>Download the .zip file</a>
+        <p class="muted small">Unzip it. You get a folder named after your dataset.</p>
+      </div>
+      <h3>What to do next</h3>
+      <ol class="next">
+        <li>Look at it on this computer: on your SODA site, click <strong>Open a folder on this computer</strong> and pick
+          the folder you saved to (<a id="doc-local" href="https://github.com/FIVE-MGI/SODA/blob/main/docs/SHARE_YOUR_DATA.md#step-3-look-at-it-on-your-computer" target="_blank" rel="noopener">Step 3</a>).</li>
+        <li>Upload that whole folder (it holds <strong id="next-id">dataset</strong>) to your cloud storage
+          (<a id="doc-upload" href="https://github.com/FIVE-MGI/SODA/blob/main/docs/SHARE_YOUR_DATA.md#step-3-upload-the-export-folder" target="_blank" rel="noopener">Steps 4 and 5</a>).</li>
+        <li>Connect it: paste the folder's web address into your site's config.js
+          (<a id="doc-connect" href="https://github.com/FIVE-MGI/SODA/blob/main/docs/SHARE_YOUR_DATA.md#step-7-connect-your-data" target="_blank" rel="noopener">Step 6</a>).</li>
+      </ol>
+      <div id="quick" hidden>
+        <h3>Quick look</h3>
+        <p class="muted small">The smallest tile of each channel, in its own colour. If these look like your image, it worked.</p>
+        <div id="previews" class="previews"></div>
+      </div>
+      <div class="row"><button type="button" id="again" class="btn">Do another dataset</button></div>
+    </section>
+  </div>
+</main>
+
+<footer class="wrap foot muted small" id="foot">
+  <span id="foot-text">Runs offline once loaded. No data is sent anywhere.</span>
+  <span id="engine-note"></span>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

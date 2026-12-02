@@ -1,0 +1,89 @@
+# Changelog
+
+What is in each version of SODA, in plain words. The details are in the [docs](README.md#more).
+
+## 0.11.0 (2 December 2026): prepare your data in the browser, simpler pages
+
+### Added
+
+- **Show cells** (View tab, under Genes): untick it to see only the image; the cells or bins on the
+  slide (gene colours, clusters, outlines) come back when you tick it. Kept in view links.
+- **Prepare tab** (fourth tab, after Share): prepares your own data in the browser, with no
+  install and nothing uploaded. Pick the files or the folder your instrument wrote, check what
+  was found, choose where to save, Start. It writes the same files as `prepare.py` and
+  `prepare.py export` (every format SODA reads), opens over the map, and keeps running while you
+  look at the other tabs. It is there before any dataset is open too: the "No data connected yet"
+  panel has a button for it. Google Chrome or Microsoft Edge on a computer save into a folder;
+  Firefox and Safari save one .zip file; on a phone the tab says it needs a computer. Its code is
+  in `web/SpatialViewer/prepare/` (generated: do not edit it there).
+  How: [PREPARING_DATA.md](docs/PREPARING_DATA.md#prepare-in-the-browser-the-prepare-tab).
+- **Open a folder on this computer.** The start screen ("No data connected yet") and the dataset
+  list have a button that shows an export (the folder SODA's export or Prepare tab made, with
+  `manifest.json` in it, a folder of several, one with `datasets.json`, or a `.zip` of any of
+  them) straight from your own disk. Nothing is uploaded: the files are read in the browser tab
+  only, and a gene is read as just its bytes out of the gene pack. Chrome and Edge use their
+  folder picker and remember the folder after a reload (one click to open it again); Firefox
+  and Safari use the browser's folder dialog (which may say "upload": nothing leaves the
+  computer) and ask for the folder again after a reload. Compare side by side works with it.
+  Copy link to this view says why it cannot link a folder on your computer.
+  See [REFERENCE.md](docs/REFERENCE.md#look-at-an-export-on-your-own-computer).
+
+### Changed
+
+- The docs now start from the Prepare tab: README, GETTING_STARTED and SHARE_YOUR_DATA prepare in
+  the browser, and Python (the notebook, the command line) moved to the advanced path.
+- Docs: one beginner guide, SHARE_YOUR_DATA.md (GETTING_STARTED.md merged into it and ADVANCED.md).
+- Docs: fewer, shorter guides (HOSTING merged into ADVANCED; PREPARING_DATA shortened).
+- Removed docs/DATA_FORMAT.md (the byte-by-byte file description); the code that writes each file is the reference.
+- Prepare tab: shorter page (choose, check what was found, name it, Start). It finds the right files
+  in more cases (copies named "(1)", upper case, a folder one level too deep) and every message
+  says Found / Not found / Do this.
+- Viewer: one "Colour bins by" menu (the second Colour by is merged into it), one drawing toolbar
+  for the tissue and the UMAP (Box, Circle, Freehand, +), one Save and load section.
+- Clear messages instead of crashes for damaged or incomplete files, in the Prepare tab, the
+  viewer and the Python pipeline.
+- The notebook runs `batch.py` (one "run all" cell); its sharing section is gone (the guide covers it).
+- Every sidebar section starts closed. What you open or close is remembered in your browser, as
+  before. A tab with only one section still opens it.
+
+### Removed
+
+- Removed the desktop app (app/, its build workflows and docs): SODA now prepares data in the browser.
+- Removed `prepare.py inspect` (`detect` lists the channels), `prepare.py ids`, `prepare.py userclusters`,
+  `prepare.py vendor`, the genepack command line and options nobody changed (`--tile`, `--rgb-split`,
+  `--workers`, `--tissue-smooth-um`, `--umap-sample`, `--no-hvg`, `--no-celltypes`).
+- Two requirements files instead of four; tools/label_editor.html and CONTRIBUTING.md removed.
+- **Show all in-tissue bins / cells / squares** (under the genes' More options). It drew a faint
+  grey dot for every bin under the coloured ones, which the image already shows. Links and Save
+  JSON files that had it ticked still open; the setting is ignored.
+
+## 0.10.1 (23 November 2026): your own SODA site, fewer ways to crash
+
+- Sharing: upload the `export` folder to your cloud storage, copy SODA on GitHub (**Use this template**), turn on GitHub Pages and put the folder's address in `config.js` ([SHARE_YOUR_DATA.md](docs/SHARE_YOUR_DATA.md)).
+- `web/SpatialViewer/config.js` is in git with `data: ""`; edit your own copy on GitHub. A page with no data shows "No data connected yet".
+- **Compare side by side** is back: **Compare** in the top bar or the Share tab.
+- The page says when part of a dataset fails to load, gives up on a request after 60 seconds (`fetchTimeoutS`), and asks before a volcano reads more than 300 MB.
+- Your own results files up to 150 MB on phones.
+- A failed re-run no longer looks finished; a wrong zarr, tifffile or numcodecs version stops with a plain message.
+- Removed from the page: the flight Speed menu, Use selection as a shape, Measure, and Cell sets. Old links still open.
+
+## 0.10.0 (22 November 2026): simpler
+
+- Three tabs: **View**, **Analyze** and **Share**. Rarely used tools are under **More options**.
+- Exports make JPEG tiles by default; `--fmt png` for lossless.
+- Unzip a zipped dataset folder before preparing it.
+- Exports always use gene packs: the host must answer HTTP Range requests.
+- Put each dataset's folder straight in the inputs folder (no folder per kind).
+- Removed: encrypted link files (`links.py`, `linkPath`), `--seam-correct`, `--gene-files`, `--shard-mb`, the live tile server (`server.py`, `?api=`, `apiBase`), and offline use.
+- Removed from the page: % positive and other counting tools, Compare side by side, Combine / Overlap / Subtract shapes, Merge clusters, Compare with slide, the Slide QC box. Old links still open.
+
+## 0.9.0 (19 November 2026)
+
+The first release, frozen for the bioRxiv preprint. It is what the paper describes.
+
+- Reads multiplexed immunofluorescence (OME-TIFF, QPTIFF, Akoya), H&E, Visium and Visium HD, Xenium, CosMx, MERSCOPE, Stereo-seq, GeoMx DSP, single-cell RNA-seq, spatial AnnData, OME-Zarr and SpatialData.
+- `prepare.py detect` / `auto` say what a folder holds; `prepare.py batch` prepares a whole folder.
+- One notebook (`notebooks/SODA_pipeline.ipynb`) from instrument folders to one link; one-command install (`install.sh`, `install.ps1`).
+- Share with a `?data=` link or your own copy of SODA; a password site on Azure.
+- In the page: stains, up to eight genes, molecules, outlines, Tissue | Side by side | UMAP, suggested cluster names, your own clusters, Draw a region, quality filter, volcano, heatmap and violin, Save image, view links.
+- A desktop app for Windows and Mac.

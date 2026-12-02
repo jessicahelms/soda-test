@@ -1,0 +1,24 @@
+# web/SpatialViewer/config.js is tracked: every copy of SODA ("Use this template") edits its own
+# (its data folder, title, logos). A private study's settings belong in a private copy, not here.
+
+# Secrets: any local environment file
+.env
+
+# Python / Node
+.venv/
+soda-env/
+__pycache__/
+*.pyc
+node_modules/
+
+# Editor and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Agent tooling
+.claude/
+
+# python -m pytest tests/smoke_test.py
+.pytest_cache/

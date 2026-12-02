@@ -1,0 +1,170 @@
+name: smoke
+
+# Runs only in FIVE-MGI/SODA (the `if:` on each job). In a copy of SODA ("Use this template") both jobs
+# are skipped: they need the maintainers' test set-up and take 35-45 minutes, so a copy would get a failing run
+# on every commit. A copy that wants them can change the repository name in the two `if:` lines.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    if: github.repository == 'FIVE-MGI/SODA'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: web/SpatialViewer/requirements-lock.txt
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Syntax-check the JavaScript
+        run: |
+          find . -name '*.js' -not -path './node_modules/*' -not -path '*/node_modules/*' -print0 \
+            | xargs -0 -n1 node --check
+
+      # The same one-command install users run: makes soda-env and installs the pinned
+      # versions in requirements-lock.txt, so the lock file is tested on Linux too.
+      - name: Install (install.sh, from the lock file)
+        run: |
+          bash install.sh --python "$(command -v python)"
+          soda-env/bin/python -m pip freeze
+
+      # No raw data on the runner: the pipeline part (prepare + export on the public datasets) and the export
+      # checks say SKIPPED with one line each; everything that needs no data runs. No Playwright in this job,
+      # so the browser tests it starts say SKIPPED too: the browsers job below runs them.
+      - name: Smoke test (the page and the code; the pipeline needs raw data and is skipped here)
+        run: soda-env/bin/python tests/smoke_test.py --root "$RUNNER_TEMP/smoke"
+
+      # A prepare or export that fails part-way leaves no manifest.json, so the next batch run does it again;
+      # batch.py's failure reasons. A small TIFF made by the test itself, no data needed (about 15 s).
+      - name: Batch resume after a failure (tests/resume_test.py)
+        if: success() || failure()
+        run: soda-env/bin/python tests/resume_test.py
+
+      - name: Upload the log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-log
+          path: |
+            ${{ runner.temp }}/smoke/smoke_test.log
+            ${{ runner.temp }}/smoke/smoke_test_summary.json
+
+  # The browser tests on the hosted public exports (tests/test_data.js): xenium_pub, visiumhd_pub,
+  # phenocycler_pub and merscope_2 from https://fivestore.blob.core.windows.net/soda/examples/.
+  # cosmx_1, stereoseq_1 and geomx_1 may not be hosted publicly: their cases run only when the repository
+  # has a secret SODA_TEST_PRIVATE_DATA (the private container's folder URL with a read SAS), and are
+  # SKIPPED with one line each otherwise. The SAS is never printed (GitHub masks it, the tests leave it out).
+  browsers:
+    if: github.repository == 'FIVE-MGI/SODA'
+    runs-on: ubuntu-24.04   # Playwright 1.56 has no browsers for ubuntu 26.04 (ubuntu-latest)
+    timeout-minutes: 150
+    env:
+      SODA_TEST_DATA: https://fivestore.blob.core.windows.net/soda/examples/
+      SODA_TEST_PRIVATE_DATA: ${{ secrets.SODA_TEST_PRIVATE_DATA }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      # Playwright is not a dependency of the repo (see the top of tests/phone_browser_test.js): installed
+      # beside it, the tests find it through NODE_PATH. Its browsers: Chromium, WebKit, Firefox (Edge is not
+      # on the runner: SKIPPED by browsers_test.js).
+      - name: Install Playwright and its browsers
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+
+      # The tests say SKIPPED (and pass) when they cannot read their data: here that would hide a missing
+      # upload, so each hosted dataset's manifest must be readable first. With the secret set, so must the
+      # restricted ones (the query, the SAS, goes after the path; nothing of it is printed).
+      - name: The test data can be read
+        run: |
+          for id in xenium_pub visiumhd_pub phenocycler_pub merscope_2; do
+            curl -fsS -o /dev/null "${SODA_TEST_DATA}${id}/manifest.json" || { echo "::error::cannot read ${SODA_TEST_DATA}${id}/manifest.json"; exit 1; }
+          done
+          if [ -n "$SODA_TEST_PRIVATE_DATA" ]; then
+            base="${SODA_TEST_PRIVATE_DATA%%\?*}"; query="${SODA_TEST_PRIVATE_DATA#"$base"}"
+            for id in cosmx_1 stereoseq_1 geomx_1; do
+              curl -fsS -o /dev/null "${base%/}/${id}/manifest.json${query}" || { echo "::error::cannot read ${id} from SODA_TEST_PRIVATE_DATA"; exit 1; }
+            done
+            echo "restricted test data: readable"
+          else
+            echo "SODA_TEST_PRIVATE_DATA is not set: the cosmx_1, stereoseq_1 and geomx_1 cases will be SKIPPED"
+          fi
+
+      - name: browsers_test.js (Chromium, WebKit, Firefox; desktop and phone sizes)
+        if: success() || failure()
+        # No Firefox here: headless Firefox on GitHub's Linux runners has no WebGL2, so the map cannot be drawn at
+        # all. Firefox is covered by the local runs (tests/smoke_test.py, REPRODUCE.md section 7).
+        run: node tests/browsers_test.js --only chromium,webkit,msedge,chromium-phone,webkit-phone --shots "$RUNNER_TEMP/shots/browsers"
+
+      - name: phone_browser_test.js (iPhone WebKit, Android Chromium)
+        if: success() || failure()
+        run: node tests/phone_browser_test.js
+
+      - name: compat_test.js (old exports, current packed ones)
+        if: success() || failure()
+        run: node tests/compat_test.js --python python
+
+      - name: stdformats_browser_test.js (SpatialData and instrument exports)
+        if: success() || failure()
+        run: node tests/stdformats_browser_test.js --browsers chromium
+
+      - name: outlines_browser_test.js
+        if: success() || failure()
+        run: node tests/outlines_browser_test.js --browsers chromium,webkit
+
+      - name: controls_browser_test.js
+        if: success() || failure()
+        run: node tests/controls_browser_test.js --browsers chromium,webkit
+
+      - name: ownres_browser_test.js
+        if: success() || failure()
+        run: node tests/ownres_browser_test.js --browsers chromium,webkit
+
+      - name: drawregion_test.js
+        if: success() || failure()
+        run: node tests/drawregion_test.js
+
+      - name: prepare_browser_test.js (the Prepare tab and its in-browser preparation)
+        if: success() || failure()
+        run: node tests/prepare_browser_test.js --browsers chromium,webkit --shots "$RUNNER_TEMP/shots/prepare"
+
+      # Open a folder on this computer (localdata.js): a tiny export made by SODA's own Python from made-up numbers,
+      # checked in (tests/fixtures/localfolder/export.zip, unpacked to a temporary folder), opened from the disk as a folder, a .zip and a folder handle
+      - name: localfolder_browser_test.js (Open a folder on this computer)
+        if: success() || failure()
+        run: node tests/localfolder_browser_test.js --browsers chromium,webkit
+
+      - name: diag_test.js and viewlink_test.js
+        if: success() || failure()
+        run: |
+          node tests/diag_test.js
+          node tests/viewlink_test.js
+
+      - name: Upload the screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-shots
+          path: ${{ runner.temp }}/shots
